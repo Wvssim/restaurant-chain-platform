@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restaurant Chain Platform — Démo visuelle</title>
+<meta name="description" content="Démonstration visuelle simulée de l'architecture microservices Restaurant Chain Platform : Eureka, Gateway, OpenFeign, Kafka, workflow de commandes.">
+<style>
+  :root{
+    --bg: #0a0e13;
+    --bg-soft: #0f151c;
+    --panel: #121920;
+    --panel-2: #161f28;
+    --border: #232e38;
+    --border-soft: #1b2530;
+    --text: #e7ebee;
+    --text-dim: #9aa7b4;
+    --text-faint: #5f6d7a;
+    --accent: #ff9142;
+    --accent-dim: #c76a2a;
+    --accent-soft: rgba(255,145,66,.12);
+    --green: #35d399;
+    --green-dim: rgba(53,211,153,.14);
+    --blue: #5fa8f5;
+    --blue-dim: rgba(95,168,245,.14);
+    --purple: #b093f7;
+    --purple-dim: rgba(176,147,247,.14);
+    --red: #f27272;
+    --red-dim: rgba(242,114,114,.14);
+    --yellow: #f0c34e;
+    --radius: 10px;
+    --mono: "SF Mono", "Cascadia Code", "Consolas", ui-monospace, Menlo, monospace;
+    --sans: -apple-system, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(1200px 700px at 15% -10%, #15202b 0%, var(--bg) 55%) fixed;
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  a{ color: var(--accent); text-decoration: none; }
+  a:hover{ text-decoration: underline; }
+
+  .wrap{ max-width: 1280px; margin: 0 auto; padding: 28px 22px 70px; }
+
+  /* ---------- Header ---------- */
+  header.top{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:20px;
+    flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .title-block h1{
+    font-size: 1.5rem; margin: 0 0 4px; font-weight: 700; letter-spacing: -.01em;
+    display:flex; align-items:center; gap:10px;
+  }
+  .title-block h1 .fork{ font-size:1.1rem; }
+  .title-block p{ margin:0; color: var(--text-dim); font-size: .92rem; max-width: 560px; }
+  .top-links{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .top-links a.btn{
+    border:1px solid var(--border); background: var(--panel); color: var(--text);
+    padding:7px 13px; border-radius: 8px; font-size:.82rem; font-weight:500;
+    display:inline-flex; align-items:center; gap:6px; transition: border-color .15s, background .15s;
+  }
+  .top-links a.btn:hover{ border-color: var(--accent-dim); background: var(--panel-2); text-decoration:none; }
+
+  /* ---------- Sim badge ---------- */
+  .sim-badge-row{ margin: 4px 0 26px; }
+  .sim-badge{
+    display:inline-flex; align-items:center; gap:8px;
+    background: var(--panel); border:1px solid var(--border-soft);
+    padding: 7px 14px 7px 10px; border-radius: 999px; font-size: .78rem; color: var(--text-dim);
+    line-height:1.4;
+  }
+  .sim-badge .dot{
+    width:7px; height:7px; border-radius:50%; background: var(--yellow); flex:0 0 auto;
+    box-shadow: 0 0 0 0 rgba(240,195,78,.6); animation: pulse-yellow 2.2s infinite;
+  }
+  .sim-badge b{ color: var(--text); font-weight:600; }
+  .sim-badge .readme-link{ font-weight:600; }
+  @keyframes pulse-yellow{
+    0%{ box-shadow: 0 0 0 0 rgba(240,195,78,.45); }
+    70%{ box-shadow: 0 0 0 6px rgba(240,195,78,0); }
+    100%{ box-shadow: 0 0 0 0 rgba(240,195,78,0); }
+  }
+
+  section{ margin-bottom: 34px; }
+  .section-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px;}
+  .section-head h2{ font-size: 1.02rem; margin:0; font-weight:650; display:flex; align-items:center; gap:8px;}
+  .section-head h2 .idx{ color: var(--accent); font-family: var(--mono); font-size:.85rem; font-weight:700;}
+  .section-head .sub{ color: var(--text-faint); font-size:.78rem; font-family: var(--mono);}
+
+  /* ---------- Stats ---------- */
+  .stats{ display:grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 26px; }
+  .stat-card{
+    background: var(--panel); border:1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 13px 15px;
+  }
+  .stat-card .num{ font-size: 1.5rem; font-weight:700; font-family: var(--mono); letter-spacing:-.02em; }
+  .stat-card .lbl{ font-size:.72rem; color: var(--text-faint); margin-top:2px; text-transform:uppercase; letter-spacing:.04em;}
+  .stat-card.accent .num{ color: var(--accent); }
+  .stat-card.green .num{ color: var(--green); }
+  .stat-card.purple .num{ color: var(--purple); }
+  .stat-card.red .num{ color: var(--red); }
+
+  /* ---------- Architecture ---------- */
+  .arch{
+    background: var(--panel); border:1px solid var(--border-soft); border-radius: 14px;
+    padding: 22px; display:flex; flex-direction:column; gap:16px;
+  }
+  .arch-row{ display:flex; gap:14px; align-items:stretch; flex-wrap:wrap; justify-content:center; }
+  .arch-connector{ display:flex; justify-content:center; color: var(--text-faint); font-size:1rem; margin: -4px 0; }
+  .node{
+    background: var(--panel-2); border:1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 15px; min-width: 165px; flex: 1 1 165px; max-width: 240px;
+    position:relative; transition: border-color .2s, transform .2s;
+  }
+  .node:hover{ border-color: var(--accent-dim); transform: translateY(-1px); }
+  .node .nhead{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;}
+  .node .nname{ font-weight:650; font-size:.88rem; }
+  .node .nport{ font-family: var(--mono); font-size:.72rem; color: var(--text-faint); }
+  .node .ndesc{ font-size:.72rem; color: var(--text-dim); margin-bottom:8px; min-height: 28px;}
+  .status-pill{
+    display:inline-flex; align-items:center; gap:5px; font-size:.68rem; font-weight:600;
+    padding:2px 8px; border-radius:999px; text-transform:uppercase; letter-spacing:.03em;
+  }
+  .status-pill.up{ background: var(--green-dim); color: var(--green); }
+  .status-pill .pdot{ width:6px; height:6px; border-radius:50%; background: currentColor; animation: blink 2.4s infinite; }
+  @keyframes blink{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+  .badges{ display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;}
+  .badge{
+    font-size:.64rem; font-family: var(--mono); color: var(--blue); background: var(--blue-dim);
+    padding: 2px 6px; border-radius: 5px; border:1px solid rgba(95,168,245,.25);
+  }
+  .badge.warn{ color: var(--yellow); background: rgba(240,195,78,.12); border-color: rgba(240,195,78,.25);}
+  .badge.purple{ color: var(--purple); background: var(--purple-dim); border-color: rgba(176,147,247,.25);}
+
+  .infra-row .node{ border-style: dashed; }
+  .infra-row .node .ndesc{ min-height:auto; }
+
+  .kafka-bar{
+    background: linear-gradient(90deg, rgba(176,147,247,.08), rgba(176,147,247,.03));
+    border: 1px solid rgba(176,147,247,.3); border-radius: var(--radius);
+    padding: 12px 16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    position:relative; overflow:hidden;
+  }
+  .kafka-bar .klabel{ font-weight:650; font-size:.85rem; color: var(--purple); white-space:nowrap; }
+  .kafka-bar .ktopic{ font-family:var(--mono); font-size:.72rem; color: var(--text-dim); white-space:nowrap;}
+  .kafka-flow{ flex:1; min-width:120px; height:14px; position:relative; overflow:hidden; border-radius:7px; background: rgba(255,255,255,.02);}
+  .kafka-dot{
+    position:absolute; top:4px; width:6px; height:6px; border-radius:50%; background: var(--purple);
+    box-shadow: 0 0 6px var(--purple); left:-10px; animation: flow 2.6s linear infinite;
+  }
+  @keyframes flow{ from{ left:-10px; } to{ left: 100%; } }
+
+  @media (max-width: 760px){
+    .stats{ grid-template-columns: repeat(2,1fr); }
+    .arch-row{ flex-direction:column; }
+    .node{ max-width: 100%; }
+  }
+
+  /* ---------- Board + Log layout ---------- */
+  .main-grid{ display:grid; grid-template-columns: 1fr 320px; gap: 18px; align-items:start; }
+  @media (max-width: 980px){ .main-grid{ grid-template-columns: 1fr; } }
+
+  .board{
+    display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px;
+  }
+  @media (max-width: 980px){ .board{ grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 560px){ .board{ grid-template-columns: 1fr; } }
+
+  .col{
+    background: var(--bg-soft); border:1px solid var(--border-soft); border-radius: 12px;
+    display:flex; flex-direction:column; min-height: 420px; max-height: 560px;
+  }
+  .col-head{
+    padding: 10px 12px; border-bottom:1px solid var(--border-soft);
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em;
+  }
+  .col-head .count{ font-family: var(--mono); font-weight:600; color: var(--text-faint); font-size:.72rem;}
+  .col[data-status="RECUE"] .col-head{ color: var(--yellow); }
+  .col[data-status="EN_PREPARATION"] .col-head{ color: var(--accent); }
+  .col[data-status="PRETE"] .col-head{ color: var(--blue); }
+  .col[data-status="SERVIE"] .col-head{ color: var(--purple); }
+  .col[data-status="PAYEE"] .col-head{ color: var(--green); }
+  .col-body{ padding: 8px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:8px; }
+  .col-body::-webkit-scrollbar{ width:6px; }
+  .col-body::-webkit-scrollbar-thumb{ background: var(--border); border-radius:3px; }
+
+  .card{
+    background: var(--panel); border:1px solid var(--border); border-radius: 9px;
+    padding: 9px 10px; font-size:.76rem;
+    animation: slideIn .32s ease;
+    border-left: 3px solid var(--border);
+  }
+  .col[data-status="RECUE"] .card{ border-left-color: var(--yellow); }
+  .col[data-status="EN_PREPARATION"] .card{ border-left-color: var(--accent); }
+  .col[data-status="PRETE"] .card{ border-left-color: var(--blue); }
+  .col[data-status="SERVIE"] .card{ border-left-color: var(--purple); }
+  .col[data-status="PAYEE"] .card{ border-left-color: var(--green); }
+  .card.leaving{ animation: slideOut .32s ease forwards; }
+  @keyframes slideIn{ from{ opacity:0; transform: translateY(-6px) scale(.98);} to{ opacity:1; transform:none; } }
+  @keyframes slideOut{ from{ opacity:1; max-height:140px; } to{ opacity:0; max-height:0; padding-top:0; padding-bottom:0; margin:0; border:0; } }
+
+  .card .cid{ font-family: var(--mono); font-size:.68rem; color: var(--text-faint); display:flex; justify-content:space-between; }
+  .card .cbranch{ font-weight:650; margin-top:3px; font-size:.78rem; }
+  .card .ctable{ color: var(--text-dim); font-size:.7rem; margin-bottom:4px;}
+  .card .citems{ color: var(--text-dim); font-size:.7rem; }
+  .card .cfoot{ display:flex; justify-content:space-between; align-items:center; margin-top:6px; }
+  .card .cprice{ font-family: var(--mono); color: var(--text); font-size:.72rem; font-weight:600;}
+  .card .ctime{ color: var(--text-faint); font-size:.66rem; font-family: var(--mono);}
+  .col-empty{ color: var(--text-faint); font-size:.72rem; text-align:center; padding: 20px 8px; }
+
+  /* ---------- Event log ---------- */
+  .log-panel{
+    background: var(--bg-soft); border:1px solid var(--border-soft); border-radius: 12px;
+    display:flex; flex-direction:column; height: 420px;
+  }
+  .log-head{
+    padding:10px 12px; border-bottom:1px solid var(--border-soft); display:flex; align-items:center; justify-content:space-between;
+  }
+  .log-head .lt{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color: var(--text-dim);}
+  .log-head .ltopic{ font-family:var(--mono); font-size:.64rem; color: var(--text-faint); }
+  .log-body{ flex:1; overflow-y:auto; padding: 8px 10px; font-family: var(--mono); font-size:.68rem; }
+  .log-body::-webkit-scrollbar{ width:6px; }
+  .log-body::-webkit-scrollbar-thumb{ background: var(--border); border-radius:3px; }
+  .log-line{ display:flex; gap:7px; padding: 4px 2px; border-bottom:1px solid rgba(255,255,255,.03); animation: fadeIn .25s ease; align-items:flex-start;}
+  @keyframes fadeIn{ from{ opacity:0; } to{ opacity:1; } }
+  .log-line .lts{ color: var(--text-faint); flex: 0 0 auto; }
+  .log-line .levt{ font-weight:700; flex: 0 0 auto; }
+  .log-line .lmeta{ color: var(--text-dim); word-break: break-word; }
+  .levt.ev-received{ color: var(--yellow); }
+  .levt.ev-kitchen{ color: var(--accent); }
+  .levt.ev-ready{ color: var(--blue); }
+  .levt.ev-served{ color: var(--purple); }
+  .levt.ev-paid{ color: var(--green); }
+  .levt.ev-cancelled{ color: var(--red); }
+
+  /* ---------- workflow strip ---------- */
+  .flow-strip{
+    display:flex; align-items:center; gap:0; flex-wrap:wrap; justify-content:center;
+    background: var(--panel); border:1px solid var(--border-soft); border-radius: 12px; padding: 16px;
+  }
+  .flow-step{ display:flex; align-items:center; gap:8px; padding: 6px 14px; border-radius: 999px; font-size:.78rem; font-weight:650; }
+  .flow-step.s-recue{ background: var(--panel-2); color: var(--yellow); border:1px solid rgba(240,195,78,.25);}
+  .flow-step.s-prep{ background: var(--panel-2); color: var(--accent); border:1px solid rgba(255,145,66,.25);}
+  .flow-step.s-prete{ background: var(--panel-2); color: var(--blue); border:1px solid rgba(95,168,245,.25);}
+  .flow-step.s-servie{ background: var(--panel-2); color: var(--purple); border:1px solid rgba(176,147,247,.25);}
+  .flow-step.s-payee{ background: var(--panel-2); color: var(--green); border:1px solid rgba(53,211,153,.25);}
+  .flow-arrow{ color: var(--text-faint); padding: 0 6px; font-size:.9rem; }
+  .flow-aside{ color: var(--text-faint); font-size:.72rem; text-align:center; margin-top:10px; }
+  .flow-aside b{ color: var(--red); }
+
+  footer{ text-align:center; color: var(--text-faint); font-size:.75rem; margin-top: 50px; padding-top:20px; border-top:1px solid var(--border-soft); }
+  footer a{ color: var(--text-dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="title-block">
+      <h1><span class="fork">🍽️</span> Restaurant Chain Platform</h1>
+      <p>Chaîne de restaurants multi-succursales — démo visuelle de l'architecture microservices et du cycle de vie d'une commande.</p>
+    </div>
+    <div class="top-links">
+      <a class="btn" href="https://github.com/Wvssim/restaurant-chain-platform" target="_blank" rel="noopener">↗ Dépôt GitHub</a>
+      <a class="btn" href="https://github.com/Wvssim/restaurant-chain-platform#readme" target="_blank" rel="noopener">📄 README</a>
+    </div>
+  </header>
+
+  <div class="sim-badge-row">
+    <span class="sim-badge">
+      <span class="dot"></span>
+      <span><b>Démonstration visuelle</b> — données et événements simulés côté navigateur. L'architecture réelle (Spring Boot, Eureka, Gateway, OpenFeign, Kafka/RabbitMQ) est documentée dans le <a class="readme-link" href="https://github.com/Wvssim/restaurant-chain-platform#readme" target="_blank" rel="noopener">README</a>.</span>
+    </span>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card accent"><div class="num" id="statActive">0</div><div class="lbl">Commandes en cours</div></div>
+    <div class="stat-card"><div class="num" id="statToday">0</div><div class="lbl">Reçues aujourd'hui</div></div>
+    <div class="stat-card purple"><div class="num" id="statServed">0</div><div class="lbl">Servies</div></div>
+    <div class="stat-card green"><div class="num" id="statPaid">0</div><div class="lbl">Payées</div></div>
+    <div class="stat-card red"><div class="num" id="statCancelled">0</div><div class="lbl">Annulées</div></div>
+  </div>
+
+  <!-- ===================== ARCHITECTURE ===================== -->
+  <section>
+    <div class="section-head">
+      <h2><span class="idx">01</span> Architecture des services</h2>
+      <span class="sub">eureka-server · gateway-service · 4 services métier · bus d'événements</span>
+    </div>
+
+    <div class="arch">
+      <div class="arch-row infra-row">
+        <div class="node">
+          <div class="nhead"><span class="nname">eureka-server</span><span class="nport">:8761</span></div>
+          <div class="ndesc">Registre de services — tous les services s'y enregistrent</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+        </div>
+        <div class="node">
+          <div class="nhead"><span class="nname">config-server</span><span class="nport">:8888</span></div>
+          <div class="ndesc">Lit <code>config-repo</code> (profil native) — non consommé encore</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+        </div>
+      </div>
+
+      <div class="arch-connector">↓ s'enregistrent auprès du registre ↓</div>
+
+      <div class="arch-row">
+        <div class="node" style="border-color: var(--accent-dim);">
+          <div class="nhead"><span class="nname">gateway-service</span><span class="nport">:8080</span></div>
+          <div class="ndesc">Point d'entrée unique — routage statique ou dynamique via Eureka</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+        </div>
+      </div>
+
+      <div class="arch-connector">↓</div>
+
+      <div class="arch-row">
+        <div class="node">
+          <div class="nhead"><span class="nname">succursales-service</span><span class="nport">:8081</span></div>
+          <div class="ndesc">Référentiel des succursales (adresse, ville, statut)</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+        </div>
+        <div class="node">
+          <div class="nhead"><span class="nname">menu-service</span><span class="nport">:8082</span></div>
+          <div class="ndesc">Plats, disponibilité, stock du jour par succursale</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+        </div>
+        <div class="node" style="border-color: var(--accent-dim);">
+          <div class="nhead"><span class="nname">commandes-service</span><span class="nport">:8083</span></div>
+          <div class="ndesc">Commandes, lignes, workflow de statuts</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+          <div class="badges">
+            <span class="badge">Feign → succursales</span>
+            <span class="badge">Feign → menu</span>
+            <span class="badge warn">Retry + Circuit Breaker</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-connector">↓ produit des événements ↓</div>
+
+      <div class="kafka-bar">
+        <span class="klabel">⚡ Kafka</span>
+        <span class="ktopic">topic <code>commandes-events</code> · 3 partitions · clé = id commande</span>
+        <div class="kafka-flow" id="kafkaFlow"></div>
+      </div>
+
+      <div class="arch-connector">↓ consomme (groupe <code>notifications-service</code>) ↓</div>
+
+      <div class="arch-row">
+        <div class="node">
+          <div class="nhead"><span class="nname">notifications-service</span><span class="nport">:8084</span></div>
+          <div class="ndesc">Historique des notifications générées par le cycle de vie des commandes</div>
+          <span class="status-pill up"><span class="pdot"></span>UP</span>
+          <div class="badges"><span class="badge purple">@KafkaListener</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== WORKFLOW ===================== -->
+  <section>
+    <div class="section-head">
+      <h2><span class="idx">02</span> Workflow d'une commande</h2>
+      <span class="sub">TransitionStatutValidator — 409 sur toute transition invalide</span>
+    </div>
+    <div class="flow-strip">
+      <span class="flow-step s-recue">RECUE</span><span class="flow-arrow">→</span>
+      <span class="flow-step s-prep">EN_PREPARATION</span><span class="flow-arrow">→</span>
+      <span class="flow-step s-prete">PRETE</span><span class="flow-arrow">→</span>
+      <span class="flow-step s-servie">SERVIE</span><span class="flow-arrow">→</span>
+      <span class="flow-step s-payee">PAYEE</span>
+    </div>
+    <div class="flow-aside">Annulation possible depuis <b>RECUE</b> ou <b>EN_PREPARATION</b> uniquement — jamais après <b>SERVIE</b>.</div>
+  </section>
+
+  <!-- ===================== BOARD + LOG ===================== -->
+  <section>
+    <div class="section-head">
+      <h2><span class="idx">03</span> Tableau des commandes en direct</h2>
+      <span class="sub" id="branchHint">simulation — nouvelle commande toutes les quelques secondes</span>
+    </div>
+
+    <div class="main-grid">
+      <div class="board" id="board">
+        <div class="col" data-status="RECUE">
+          <div class="col-head"><span>🟡 Reçue</span><span class="count" id="cnt-RECUE">0</span></div>
+          <div class="col-body" id="col-RECUE"></div>
+        </div>
+        <div class="col" data-status="EN_PREPARATION">
+          <div class="col-head"><span>🧑‍🍳 Cuisine</span><span class="count" id="cnt-EN_PREPARATION">0</span></div>
+          <div class="col-body" id="col-EN_PREPARATION"></div>
+        </div>
+        <div class="col" data-status="PRETE">
+          <div class="col-head"><span>🔵 Prête</span><span class="count" id="cnt-PRETE">0</span></div>
+          <div class="col-body" id="col-PRETE"></div>
+        </div>
+        <div class="col" data-status="SERVIE">
+          <div class="col-head"><span>🟣 Servie</span><span class="count" id="cnt-SERVIE">0</span></div>
+          <div class="col-body" id="col-SERVIE"></div>
+        </div>
+        <div class="col" data-status="PAYEE">
+          <div class="col-head"><span>🟢 Payée</span><span class="count" id="cnt-PAYEE">0</span></div>
+          <div class="col-body" id="col-PAYEE"></div>
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div class="log-head">
+          <span class="lt">Événements</span>
+          <span class="ltopic">commandes-events</span>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Démo front-end statique hébergée sur GitHub Pages — aucune donnée n'est envoyée ni reçue d'un serveur réel.<br>
+    Architecture réelle, modèle de données et choix techniques : <a href="https://github.com/Wvssim/restaurant-chain-platform#readme" target="_blank" rel="noopener">voir le README du projet</a>.
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Fake domain data ----------
+  var BRANCHES = [
+    "Succursale Casablanca Maarif",
+    "Succursale Rabat Agdal",
+    "Succursale Marrakech Guéliz",
+    "Succursale Tanger Centre",
+    "Succursale Fès Ville Nouvelle",
+    "Succursale Agadir Founty"
+  ];
+
+  var MENU = [
+    {name:"Tajine Agneau Pruneaux", price: 85},
+    {name:"Couscous Royal", price: 90},
+    {name:"Pastilla au Poulet", price: 65},
+    {name:"Harira", price: 35},
+    {name:"Salade Marocaine", price: 30},
+    {name:"Brochettes Kefta", price: 55},
+    {name:"Thé à la Menthe", price: 15},
+    {name:"Jus d'Orange Frais", price: 20},
+    {name:"Eau Minérale", price: 10},
+    {name:"Crème Caramel", price: 25},
+    {name:"Cornes de Gazelle", price: 20},
+    {name:"Pastèque Fraîche", price: 18}
+  ];
+
+  var STATUSES = ["RECUE","EN_PREPARATION","PRETE","SERVIE","PAYEE"];
+  var STATUS_LABEL = {
+    RECUE:"reçue", EN_PREPARATION:"en préparation", PRETE:"prête", SERVIE:"servie", PAYEE:"payée", ANNULEE:"annulée"
+  };
+  var EVENT_NAME = {
+    RECUE:"order.received", EN_PREPARATION:"order.kitchen.started", PRETE:"order.ready",
+    SERVIE:"order.served", PAYEE:"order.paid", ANNULEE:"order.cancelled"
+  };
+  var EVENT_CLASS = {
+    RECUE:"ev-received", EN_PREPARATION:"ev-kitchen", PRETE:"ev-ready",
+    SERVIE:"ev-served", PAYEE:"ev-paid", ANNULEE:"ev-cancelled"
+  };
+
+  var orderSeq = 1042;
+  var orders = {}; // id -> order
+  var stats = { today:0, served:0, paid:0, cancelled:0 };
+
+  var MAX_ACTIVE = 16;
+  var MAX_LOG_LINES = 60;
+
+  function rnd(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function pick(arr){ return arr[rnd(0, arr.length-1)]; }
+  function pad(n){ return n<10 ? "0"+n : ""+n; }
+  function nowStr(){
+    var d = new Date();
+    return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+  }
+  function uid(){
+    return "idp-" + Math.random().toString(16).slice(2,10);
+  }
+
+  function makeItems(){
+    var n = rnd(1,3);
+    var items = [];
+    var used = {};
+    for(var i=0;i<n;i++){
+      var m = pick(MENU);
+      if(used[m.name]) continue;
+      used[m.name] = true;
+      var qty = rnd(1,3);
+      items.push({ name:m.name, qty:qty, price:m.price });
+    }
+    if(items.length === 0){ var m2 = pick(MENU); items.push({name:m2.name, qty:1, price:m2.price}); }
+    return items;
+  }
+
+  function itemsLabel(items){
+    return items.map(function(it){ return it.qty+"x "+it.name; }).join(", ");
+  }
+  function itemsTotal(items){
+    return items.reduce(function(s,it){ return s + it.qty*it.price; }, 0);
+  }
+
+  function createOrder(){
+    var id = orderSeq++;
+    var items = makeItems();
+    var order = {
+      id: id,
+      code: "CMD-"+id,
+      branch: pick(BRANCHES),
+      table: rnd(1,22),
+      items: items,
+      total: itemsTotal(items),
+      status: "RECUE",
+      idk: uid(),
+      createdAt: Date.now(),
+      timers: []
+    };
+    orders[id] = order;
+    stats.today++;
+    renderNewCard(order);
+    logEvent(order, "RECUE");
+    scheduleNext(order);
+    updateStats();
+    return order;
+  }
+
+  // ---------- Transition scheduling ----------
+  function scheduleNext(order){
+    var idx = STATUSES.indexOf(order.status);
+    if(order.status === "PAYEE" || order.status === "ANNULEE"){
+      // remove from board after a short grace period
+      var t = setTimeout(function(){ removeOrder(order); }, rnd(5000,8000));
+      order.timers.push(t);
+      return;
+    }
+
+    var delay = rnd(4500, 9500);
+    var t2 = setTimeout(function(){
+      // small chance of cancellation while still early
+      var canCancel = (order.status === "RECUE" || order.status === "EN_PREPARATION");
+      var cancel = canCancel && Math.random() < 0.07;
+      var nextStatus = cancel ? "ANNULEE" : STATUSES[idx+1];
+      if(!nextStatus) return;
+      transition(order, nextStatus);
+    }, delay);
+    order.timers.push(t2);
+  }
+
+  function transition(order, nextStatus){
+    var fromCol = document.getElementById("col-"+order.status);
+    var card = document.getElementById("card-"+order.id);
+
+    if(nextStatus === "ANNULEE"){
+      stats.cancelled++;
+      if(card){ card.classList.add("leaving"); }
+      setTimeout(function(){
+        if(card && card.parentNode) card.parentNode.removeChild(card);
+        updateCounts();
+      }, 320);
+      order.status = "ANNULEE";
+      logEvent(order, "ANNULEE");
+      updateStats();
+      scheduleNext(order);
+      return;
+    }
+
+    if(nextStatus === "SERVIE") stats.served++;
+    if(nextStatus === "PAYEE") stats.paid++;
+
+    order.status = nextStatus;
+    if(card && card.parentNode){ card.parentNode.removeChild(card); }
+    var toCol = document.getElementById("col-"+nextStatus);
+    var newCard = buildCard(order);
+    toCol.insertBefore(newCard, toCol.firstChild);
+    updateCounts();
+    logEvent(order, nextStatus);
+    updateStats();
+    scheduleNext(order);
+  }
+
+  function removeOrder(order){
+    var card = document.getElementById("card-"+order.id);
+    if(card){
+      card.classList.add("leaving");
+      setTimeout(function(){
+        if(card.parentNode) card.parentNode.removeChild(card);
+        updateCounts();
+      }, 320);
+    }
+    order.timers.forEach(clearTimeout);
+    delete orders[order.id];
+  }
+
+  // ---------- Rendering ----------
+  function buildCard(order){
+    var el = document.createElement("div");
+    el.className = "card";
+    el.id = "card-"+order.id;
+    var shortBranch = order.branch.replace("Succursale ", "");
+    el.innerHTML =
+      '<div class="cid"><span>#'+order.code+'</span><span>'+order.idk+'</span></div>' +
+      '<div class="cbranch">'+shortBranch+'</div>' +
+      '<div class="ctable">Table '+order.table+'</div>' +
+      '<div class="citems">'+itemsLabel(order.items)+'</div>' +
+      '<div class="cfoot"><span class="cprice">'+order.total+' MAD</span><span class="ctime" data-ts="'+order.createdAt+'">à l\'instant</span></div>';
+    return el;
+  }
+
+  function renderNewCard(order){
+    var col = document.getElementById("col-"+order.status);
+    var card = buildCard(order);
+    col.insertBefore(card, col.firstChild);
+    updateCounts();
+  }
+
+  function updateCounts(){
+    STATUSES.forEach(function(s){
+      var col = document.getElementById("col-"+s);
+      var n = col.children.length;
+      document.getElementById("cnt-"+s).textContent = n;
+    });
+  }
+
+  function updateStats(){
+    var active = Object.keys(orders).filter(function(k){
+      var st = orders[k].status;
+      return st !== "PAYEE" && st !== "ANNULEE";
+    }).length;
+    document.getElementById("statActive").textContent = active;
+    document.getElementById("statToday").textContent = stats.today;
+    document.getElementById("statServed").textContent = stats.served;
+    document.getElementById("statPaid").textContent = stats.paid;
+    document.getElementById("statCancelled").textContent = stats.cancelled;
+  }
+
+  // ---------- Event log ----------
+  function logEvent(order, status){
+    var body = document.getElementById("logBody");
+    var line = document.createElement("div");
+    line.className = "log-line";
+    var evt = EVENT_NAME[status];
+    var cls = EVENT_CLASS[status];
+    line.innerHTML =
+      '<span class="lts">'+nowStr()+'</span>' +
+      '<span class="levt '+cls+'">'+evt+'</span>' +
+      '<span class="lmeta">cmd#'+order.id+' · '+order.branch.replace("Succursale ","")+' · table '+order.table+' → '+STATUS_LABEL[status]+'</span>';
+    body.appendChild(line);
+    while(body.children.length > MAX_LOG_LINES){
+      body.removeChild(body.firstChild);
+    }
+    body.scrollTop = body.scrollHeight;
+  }
+
+  // ---------- Relative time ticker ----------
+  function tickTimes(){
+    document.querySelectorAll(".ctime[data-ts]").forEach(function(el){
+      var ts = parseInt(el.getAttribute("data-ts"), 10);
+      var secs = Math.round((Date.now()-ts)/1000);
+      var label;
+      if(secs < 5) label = "à l'instant";
+      else if(secs < 60) label = "il y a "+secs+"s";
+      else label = "il y a "+Math.round(secs/60)+"min";
+      el.textContent = label;
+    });
+  }
+
+  // ---------- Kafka flow dots ----------
+  function spawnKafkaDot(){
+    var flow = document.getElementById("kafkaFlow");
+    if(!flow) return;
+    var dot = document.createElement("div");
+    dot.className = "kafka-dot";
+    dot.style.animationDuration = (rnd(18,30)/10)+"s";
+    flow.appendChild(dot);
+    setTimeout(function(){ if(dot.parentNode) dot.parentNode.removeChild(dot); }, 3200);
+  }
+
+  // ---------- Bootstrap ----------
+  function seedInitialOrders(){
+    var n = rnd(6,9);
+    for(var i=0;i<n;i++){
+      var o = createOrder();
+      // fast-forward some of them randomly so the board doesn't start empty-looking
+      var jumps = rnd(0,3);
+      for(var j=0;j<jumps;j++){
+        var idx = STATUSES.indexOf(o.status);
+        if(idx < STATUSES.length-1){
+          // clear pending timers and force a transition without extra logging noise beyond normal
+          o.timers.forEach(clearTimeout);
+          o.timers = [];
+          transition(o, STATUSES[idx+1]);
+        }
+      }
+    }
+  }
+
+  seedInitialOrders();
+
+  setInterval(function(){
+    var activeCount = Object.keys(orders).length;
+    if(activeCount < MAX_ACTIVE){
+      createOrder();
+    }
+  }, rnd(3500,4500));
+
+  setInterval(tickTimes, 1000);
+  setInterval(spawnKafkaDot, 450);
+
+})();
+</script>
+</body>
+</html>
